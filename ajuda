@@ -1,0 +1,71 @@
+% ============================================
+% Predicado principal (interface)
+% ============================================
+maratonaFilmes(ListaFilmes, Restricoes, Programas) :-
+    % 1. Calcular filmes + empty
+    length(ListaFilmes, NFilmes),
+    NEmpty is 7 - NFilmes,
+    (NEmpty > 0 -> 
+        criar_lista_empty(NEmpty, EmptyList),
+        append(ListaFilmes, EmptyList, TodosFilmes)
+    ; 
+        TodosFilmes = ListaFilmes
+    ),
+    
+    % 2. Gerar todas as permutações únicas
+    findall(Programa, 
+        (permutation(TodosFilmes, Programa),
+         verificaTodasRestricoes(Restricoes, Programa)), 
+        ProgramasRaw),
+    
+    % 3. Remover duplicados (importante quando há 'empty')
+    sort(ProgramasRaw, Programas).
+
+% ============================================
+% Criar lista de 'empty'
+% ============================================
+criar_lista_empty(0, []).
+criar_lista_empty(N, [empty|T]) :-
+    N > 0,
+    N1 is N - 1,
+    criar_lista_empty(N1, T).
+
+% ============================================
+% Verificar todas as restrições
+% ============================================
+verificaTodasRestricoes([], _).
+verificaTodasRestricoes([R|Rs], Ordem) :-
+    verificaRestricao(R, Ordem),
+    verificaTodasRestricoes(Rs, Ordem).
+
+% ============================================
+% Versão melhorada das restrições
+% ============================================
+verificaRestricao(terror(Filme), Ordem) :-
+    (nth1(3, Ordem, Filme) ; nth1(4, Ordem, Filme) ; nth1(7, Ordem, Filme)).
+
+verificaRestricao(soPode(Filme, Sessao), Ordem) :-
+    nth1(Sessao, Ordem, Filme).
+
+verificaRestricao(nunca(Filme, Sessao), Ordem) :-
+    nth1(Pos, Ordem, Filme),
+    Pos \= Sessao.
+
+verificaRestricao(seguido(Filme1, Filme2), Ordem) :-
+    % Só pode ser seguido no MESMO DIA
+    ((nth1(1, Ordem, Filme1), nth1(2, Ordem, Filme2)) ;  % Sábado
+     (nth1(2, Ordem, Filme1), nth1(3, Ordem, Filme2)) ;  % Sábado
+     (nth1(3, Ordem, Filme1), nth1(4, Ordem, Filme2)) ;  % Sábado
+     (nth1(5, Ordem, Filme1), nth1(6, Ordem, Filme2)) ;  % Domingo
+     (nth1(6, Ordem, Filme1), nth1(7, Ordem, Filme2))).  % Domingo
+
+verificaRestricao(naoSeguido(Filme1, Filme2), Ordem) :-
+    % Não podem estar em posições consecutivas no mesmo dia
+    \+ ((nth1(P1, Ordem, Filme1), nth1(P2, Ordem, Filme2),
+         abs(P1 - P2) =:= 1,
+         ((P1 =< 4, P2 =< 4) ; (P1 >= 5, P2 >= 5)))).
+
+verificaRestricao(antes(Filme1, Filme2), Ordem) :-
+    nth1(P1, Ordem, Filme1),
+    nth1(P2, Ordem, Filme2),
+    P1 < P2.
